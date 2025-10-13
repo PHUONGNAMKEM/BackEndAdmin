@@ -4,3 +4,5 @@ export const ACCOUNT_TYPE = {
     GOOGLE: "GOOGLE",
     GITHUB: "GITHUB"
 }
+
+export const NEW_VARIABLE = "NEW_VARIABLE";

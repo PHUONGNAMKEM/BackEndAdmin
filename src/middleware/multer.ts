@@ -4,7 +4,7 @@ import { v4 } from 'uuid';
 import fs from 'fs';
 
 
-const fileUploadMiddleware = (fieldName: string, dir: string = 'backgroundGoal') => {
+const fileUploadMiddleware = (fieldName: string, dir: string = 'backgroundHRM') => {
     const upload = multer({
         storage: multer.diskStorage({
             // destination: 'public/images/' + dir, <-- basic way
@@ -23,9 +23,13 @@ const fileUploadMiddleware = (fieldName: string, dir: string = 'backgroundGoal')
                 cb(null, fullPath);
             },
             filename: (req, file, cb) => {
+                const originalName = path.basename(file.originalname).replace(/\s+/g, '_');
+                const uniqueName = `${Date.now()}_${originalName}`;
+                (req as any).savedFileUrl = `/images/backgroundHRM/${uniqueName}`;
+
                 const extension = path.extname(file.originalname); // get tail of file name (.png, .jpg)
                 console.log(">>> check extension: ", extension);
-                cb(null, v4() + extension);
+                cb(null, uniqueName);
             }
         }),
         limits: {

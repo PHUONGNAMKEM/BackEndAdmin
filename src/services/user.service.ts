@@ -5,18 +5,18 @@ const saltRounds = 10;
 
 const handleCreateUser = async (name: string, email: string, password: string) => {
 
-    const defaultPassword = await bcrypt.hash(password, saltRounds);
+    // const defaultPassword = await bcrypt.hash(password, saltRounds);
 
-    const newUser = await prisma.user.create({
-        data: {
-            username: name,
-            email: email,
-            password: defaultPassword,
-            point: 0,
-            rank: 'bronze'
-        }
-    });
-    return newUser;
+    // const newUser = await prisma.user.create({
+    //     data: {
+    //         username: name,
+    //         email: email,
+    //         password: defaultPassword,
+    //         point: 0,
+    //         rank: 'bronze'
+    //     }
+    // });
+    // return newUser;
 }
 
 const getAllUser = async () => {
@@ -25,40 +25,40 @@ const getAllUser = async () => {
 }
 
 const handleDeleteUser = async (id: string) => {
-    const userDeleted = await prisma.user.delete({
-        where: {
-            idUser: +id
-        }
-    });
+    // const userDeleted = await prisma.user.delete({
+    //     where: {
+    //         idUser: +id
+    //     }
+    // });
 
-    return userDeleted;
+    // return userDeleted;
 }
 
 const getUserById = async (id: string) => {
-    const user = await prisma.user.findUnique(
-        {
-            where: {
-                idUser: +id
-            }
-        }
-    );
-    return user;
+    // const user = await prisma.user.findUnique(
+    //     {
+    //         where: {
+    //             idUser: +id
+    //         }
+    //     }
+    // );
+    // return user;
 }
 
 const updateUserById = async (id: string,
     name: string, email: string, address: string
 ) => {
-    const updatedUser = await prisma.user.update({
-        where: {
-            idUser: +id,
-        },
-        data: {
-            username: name,
-            email: email,
-        }
-    });
+    // const updatedUser = await prisma.user.update({
+    //     where: {
+    //         idUser: +id,
+    //     },
+    //     data: {
+    //         username: name,
+    //         email: email,
+    //     }
+    // });
 
-    return updatedUser;
+    // return updatedUser;
 }
 
 export { handleCreateUser, getAllUser, handleDeleteUser, getUserById, updateUserById }

@@ -1,9 +1,4 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
+// schema.prisma
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,139 +8,414 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  USER
-  ADMIN
+enum Gender {
+  male
+  female
+  other
 }
 
-enum Rank {
-  bronze
-  silver
-  gold
-  diamond
-  elite
-  master
-  warlord
-}
-
-enum GoalStatus {
-  pending
+enum StatusEmployee {
   active
-  completed
-  overdue
-  archived
+  inactive
 }
 
-// enum Priority {
-//   low
-//   medium
-//   high
-// }
+enum UserStatus {
+  active
+  locked
+}
+
+enum AttendanceStatus {
+  present
+  absent
+  late
+  leave
+  ot
+}
+
+enum RequestCategory {
+  leave
+  resignation
+  business_trip
+  incident
+  proposal
+  other
+}
+
+enum RequestStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+enum ContractType {
+  FT
+  PT
+  Intern
+  Probation
+  FixedTerm
+  Seasonal
+}
+
+enum WorkType {
+  fulltime
+  parttime
+  remote
+  hybrid
+}
+
+enum ContractStatus {
+  active
+  expired
+  terminated
+  draft
+}
+
+enum RewardPenaltyKind {
+  reward
+  penalty
+}
+
+enum Level {
+  low
+  medium
+  high
+}
+
+enum Form {
+  verbal_warning
+  written_warning
+  fine
+  suspension
+  bonus
+  promotion
+}
+
+enum PolicyCategory {
+  general
+  hr
+  safety
+  discipline
+  other
+}
+
+enum TrainingStatus {
+  in_progress
+  completed
+  not_completed
+  failed
+}
+
+enum PayrollStatus {
+  draft
+  processed
+  locked
+}
+
+enum SalaryItemType {
+  basic
+  allowance
+  bonus
+  deduction
+  insurance
+  tax
+  ot
+}
+
+// =============================== MODELS ===============================
+
+model Department {
+  id          String     @id @default(uuid()) @db.Char(36)
+  name        String
+  description String?
+  manager_id  String?    @unique @db.Char(36)
+  manager     Employee?  @relation("ManagerOfDept", fields: [manager_id], references: [id])
+  employees   Employee[]
+}
+
+model Position {
+  id        String     @id @default(uuid()) @db.Char(36)
+  name      String
+  level     String?
+  employees Employee[]
+}
+
+model Employee {
+  id            String         @id @default(uuid()) @db.Char(36)
+  code          String
+  full_name     String
+  gender        Gender?
+  dob           DateTime?      @db.Date
+  cccd          String?        @unique
+  email         String         @unique
+  phone         String?        @db.VarChar(10)
+  address       String?
+  hire_date     DateTime       @db.Date
+  department_id String?        @db.Char(36)
+  position_id   String?        @db.Char(36)
+  status        StatusEmployee
+  avatar_url    String?
+
+  department        Department? @relation(fields: [department_id], references: [id], onDelete: SetNull)
+  managedDepartment Department? @relation("ManagerOfDept")
+  position          Position?   @relation(fields: [position_id], references: [id], onDelete: SetNull)
+
+  user              User?
+  attendances       Attendance[]
+  work_schedules    WorkSchedule[]
+  requests          Request[]
+  contracts         Contract[]
+  overtimes         Overtime[]
+  rewards_penalties RewardPenalty[]
+  insurance_profile InsuranceProfile?
+  salaries          Salary[]
+  training_records  TrainingRecord[]
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Char(36)
+  name        String           @unique
+  description String?
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Char(36)
+  code        String
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  role_id       String @db.Char(36)
+  permission_id String @db.Char(36)
+
+  role       Role       @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+
+  @@id([role_id, permission_id])
+}
 
 model User {
-  idUser    Int      @id @default(autoincrement())
-  username  String   @db.VarChar(200)
-  password  String   @db.VarChar(200)
-  email     String   @unique @db.VarChar(200)
-  point     Int
-  rank      Rank
-  role      Role     @default(USER)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String     @id @default(uuid()) @db.Char(36)
+  employee_id    String     @unique @db.Char(36)
+  username       String     @unique
+  password_hash  String
+  role_id        String     @db.Char(36)
+  status         UserStatus
+  is_first_login Boolean    @default(true)
+  last_login_at  DateTime?
 
-  // Relations (1 User have many Goal)
-  goals Goal[]
-
-  @@map("User") // <- name of table was born in mysql
+  employee       Employee         @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  role           Role             @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  requests       Request[]        @relation("ApprovedRequests")
+  contracts      Contract[]       @relation("SignedContracts")
+  rewards        RewardPenalty[]  @relation("DecidedRewards")
+  policies       Policy[]         @relation("CreatedPolicies")
+  notifications  Notification[]
+  audit_logs     AuditLog[]
+  TrainingRecord TrainingRecord[]
 }
 
-model Goal {
-  idGoal      Int        @id @default(autoincrement())
-  title       String     @db.VarChar(200)
-  // description String     @db.VarChar(1000)
-  description String     @db.Text
-  startDate   DateTime
-  endDate     DateTime
-  status      GoalStatus
-  progress    Int
-  isPublic    Boolean
-  background  String?    @db.VarChar(512) // URL so long -> 512
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+model Attendance {
+  id          String           @id @default(uuid()) @db.Char(36)
+  employee_id String           @db.Char(36)
+  date        DateTime         @db.Date
+  check_in    DateTime?        @db.Time
+  check_out   DateTime?        @db.Time
+  status      AttendanceStatus
+  note        String?
 
-  // FK
-  idUser Int
-  user   User @relation(fields: [idUser], references: [idUser])
-
-  // Relations (1 Goal has many Task) and (1 Goal has many Type)
-  tasks Task[]
-
-  // Field between Goal and TypeofGoal 
-  goalTypes GoalType[]
-
-  // Relation with Column
-  columns Column[]
-
-  @@map("Goal")
+  employee Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
 }
 
-model Task {
-  idTask    Int      @id @default(autoincrement())
-  title     String   @db.VarChar(200)
-  isDone    Boolean
-  startDate DateTime @default(now())
-  dueDate   DateTime
-  priority  Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model WorkSchedule {
+  id          String    @id @default(uuid()) @db.Char(36)
+  employee_id String    @db.Char(36)
+  date        DateTime  @db.Date
+  shift       String?
+  start_time  DateTime? @db.Time
+  end_time    DateTime? @db.Time
+  note        String?
 
-  // FK
-  idGoal Int
-  goal   Goal @relation(fields: [idGoal], references: [idGoal], onDelete: Cascade)
-
-  // FK to Column
-  idColumn Int?
-  column   Column? @relation(fields: [idColumn], references: [idColumn])
-
-  @@map("Task")
+  employee Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
 }
 
-model TypeofGoal {
-  idTypeGoal Int    @id @default(autoincrement())
-  nameType   String @unique @db.VarChar(100)
-  theme      String @default("#0958d9") @db.VarChar(100)
+model Request {
+  id             String          @id @default(uuid()) @db.Char(36)
+  employee_id    String          @db.Char(36)
+  category       RequestCategory
+  title          String
+  description    String?
+  from_date      DateTime?       @db.Date
+  to_date        DateTime?       @db.Date
+  attachment_url String?
+  status         RequestStatus
+  approved_by    String?         @db.Char(36)
+  created_at     DateTime
 
-  // Field between Goal and TypeofGoal
-  goalTypes GoalType[]
-
-  @@map("TypeofGoal")
+  employee Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  approver User?    @relation("ApprovedRequests", fields: [approved_by], references: [id])
 }
 
-model Column {
-  idColumn  Int      @id @default(autoincrement())
-  title     String   @db.VarChar(200)
-  order     Int?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model Contract {
+  id                String         @id @default(uuid()) @db.Char(36)
+  employee_id       String         @db.Char(36)
+  contract_number   String
+  title             String?
+  type              ContractType
+  signed_date       DateTime?      @db.Date
+  start_date        DateTime       @db.Date
+  end_date          DateTime?      @db.Date
+  work_type         WorkType       @default(fulltime)
+  basic_salary      Decimal        @db.Decimal(10, 2)
+  insurance_salary  Decimal?       @db.Decimal(10, 2)
+  representative_id String?        @db.Char(36)
+  status            ContractStatus
+  attachment_url    String?
+  notes             String?
 
-  // FK to Goal
-  idGoal Int
-  goal   Goal @relation(fields: [idGoal], references: [idGoal], onDelete: Cascade)
-
-  // Relation: 1 Column has many Task
-  tasks Task[]
-
-  @@map("Column")
+  employee       Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  representative User?    @relation("SignedContracts", fields: [representative_id], references: [id])
 }
 
-model GoalType {
-  idGoal     Int
-  idTypeGoal Int
+model Overtime {
+  id          String   @id @default(uuid()) @db.Char(36)
+  employee_id String   @db.Char(36)
+  date        DateTime @db.Date
+  hours       Decimal  @db.Decimal(5, 2)
+  rate        Decimal  @db.Decimal(5, 2)
+  reason      String?
 
-  goal       Goal       @relation(fields: [idGoal], references: [idGoal], onDelete: Cascade)
-  typeofGoal TypeofGoal @relation(fields: [idTypeGoal], references: [idTypeGoal], onDelete: Cascade)
+  employee Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+}
 
-  // Primary key, idGoal and idTypeGoal is a field of GoalType
-  @@id([idGoal, idTypeGoal])
-  @@map("GoalType")
+model RewardPenaltyType {
+  id                String            @id @default(uuid()) @db.Char(36)
+  name              String
+  type              RewardPenaltyKind
+  default_amount    Decimal?          @db.Decimal(10, 2)
+  level             Level
+  form              Form
+  description       String?
+  rewards_penalties RewardPenalty[]
+}
+
+model RewardPenalty {
+  id              String   @id @default(uuid()) @db.Char(36)
+  employee_id     String   @db.Char(36)
+  type_id         String   @db.Char(36)
+  amount_override Decimal? @db.Decimal(10, 2)
+  custom_reason   String?
+  decided_at      DateTime @db.Date
+  decided_by      String   @db.Char(36)
+
+  employee  Employee          @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  type      RewardPenaltyType @relation(fields: [type_id], references: [id], onDelete: Cascade)
+  decidedBy User              @relation("DecidedRewards", fields: [decided_by], references: [id])
+}
+
+model Policy {
+  id             String         @id @default(uuid()) @db.Char(36)
+  title          String
+  category       PolicyCategory
+  description    String?
+  content        String?
+  attachment_url String?
+  effective_date DateTime?      @db.Date
+  expired_date   DateTime?      @db.Date
+  created_by     String?        @db.Char(36)
+  created_at     DateTime
+  version        String?
+
+  createdBy User? @relation("CreatedPolicies", fields: [created_by], references: [id])
+}
+
+model InsuranceProfile {
+  id          String   @id @default(uuid()) @db.Char(36)
+  employee_id String   @unique @db.Char(36)
+  bhxh        Decimal? @db.Decimal(10, 2)
+  bhyt        Decimal? @db.Decimal(10, 2)
+  bhtn        Decimal? @db.Decimal(10, 2)
+
+  employee Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+}
+
+model PayrollRun {
+  id       String        @id @default(uuid()) @db.Char(36)
+  period   String
+  status   PayrollStatus
+  salaries Salary[]
+}
+
+model Salary {
+  id             String  @id @default(uuid()) @db.Char(36)
+  employee_id    String  @db.Char(36)
+  payroll_run_id String  @db.Char(36)
+  gross          Decimal @db.Decimal(10, 2)
+  net            Decimal @db.Decimal(10, 2)
+  details        Json?
+
+  employee    Employee     @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  payroll_run PayrollRun   @relation(fields: [payroll_run_id], references: [id], onDelete: Cascade)
+  items       SalaryItem[]
+}
+
+model SalaryItem {
+  id        String         @id @default(uuid()) @db.Char(36)
+  salary_id String         @db.Char(36)
+  type      SalaryItemType
+  amount    Decimal        @db.Decimal(10, 2)
+  note      String?
+
+  salary Salary @relation(fields: [salary_id], references: [id], onDelete: Cascade)
+}
+
+model Course {
+  id               String           @id @default(uuid()) @db.Char(36)
+  name             String
+  provider         String?
+  hours            Int?
+  training_records TrainingRecord[]
+}
+
+model TrainingRecord {
+  id              String         @id @default(uuid()) @db.Char(36)
+  employee_id     String         @db.Char(36)
+  course_id       String         @db.Char(36)
+  start_date      DateTime?      @db.Date
+  end_date        DateTime?      @db.Date
+  score           Decimal?       @db.Decimal(5, 2)
+  status          TrainingStatus @default(in_progress)
+  evaluated_by    String?        @db.Char(36)
+  evaluation_note String?
+
+  employee  Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  evaluator User?    @relation(fields: [evaluated_by], references: [id])
+}
+
+model Notification {
+  id      String    @id @default(uuid()) @db.Char(36)
+  user_id String    @db.Char(36)
+  type    String
+  title   String
+  content String
+  read_at DateTime?
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Char(36)
+  user_id     String   @db.Char(36)
+  action      String
+  table_name  String?
+  record_id   String?
+  description String?
+  ip_address  String?
+  created_at  DateTime
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 }

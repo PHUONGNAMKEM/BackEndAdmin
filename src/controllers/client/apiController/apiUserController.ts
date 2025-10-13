@@ -28,9 +28,10 @@ const registerAPI = async (req: Request, res: Response) => {
 }
 
 const getAllUserAPI = async (req: Request, res: Response) => {
-
+    const current = req.query.current ? parseInt(req.query.current as string) : 1;
+    const pageSize = req.query.pageSize ? parseInt(req.query.pageSize as string) : 10;
     try {
-        const users = await handleGetAllUserAPI();
+        const users = await handleGetAllUserAPI(current, pageSize);
 
         res.status(200).json({
             data: users,
