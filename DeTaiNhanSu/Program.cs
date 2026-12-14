@@ -90,21 +90,35 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
-// ==== Firebase config ====
+// ==== Firebase config (tuỳ chọn) ====
+// Lấy credentials theo thứ tự: biến cấu hình Firebase:CredentialsJson (cả nội dung JSON, tiện cho Render/Docker)
+// -> file Firebase:CredentialsPath -> file mặc định cạnh file .dll.
+// Không có thì chỉ tắt push notification FCM cho app mobile, API vẫn chạy bình thường.
 if (FirebaseApp.DefaultInstance == null)
 {
-    var jsonPath = Path.Combine(AppContext.BaseDirectory, "plexiform-muse-461800-t5-firebase-adminsdk-fbsvc-c4311f1d67.json");
-    var credential = GoogleCredential.FromFile(jsonPath);
-    var json = File.ReadAllText(jsonPath);
-    var projectId = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("project_id").GetString();
+    var firebaseJson = builder.Configuration["Firebase:CredentialsJson"];
+    var firebasePath = builder.Configuration["Firebase:CredentialsPath"];
+    if (string.IsNullOrWhiteSpace(firebasePath))
+        firebasePath = Path.Combine(AppContext.BaseDirectory, "plexiform-muse-461800-t5-firebase-adminsdk-fbsvc-c4311f1d67.json");
 
-    Console.WriteLine(" Project ID từ JSON: " + projectId);
+    if (string.IsNullOrWhiteSpace(firebaseJson) && File.Exists(firebasePath))
+        firebaseJson = File.ReadAllText(firebasePath);
 
-    FirebaseApp.Create(new AppOptions
+    if (!string.IsNullOrWhiteSpace(firebaseJson))
     {
-        Credential = credential,
-        ProjectId = "plexiform-muse-461800-t5"
-    });
+        var projectId = JsonDocument.Parse(firebaseJson).RootElement.GetProperty("project_id").GetString();
+        Console.WriteLine(" Project ID từ JSON: " + projectId);
+
+        FirebaseApp.Create(new AppOptions
+        {
+            Credential = GoogleCredential.FromJson(firebaseJson),
+            ProjectId = projectId
+        });
+    }
+    else
+    {
+        Console.WriteLine(" [Firebase] Không tìm thấy credentials -> bỏ qua push notification FCM.");
+    }
 }
 // ==== JWT Auth ====
 var jwt = builder.Configuration.GetSection("Jwt");
@@ -325,19 +339,22 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddSignalR();
 
 // ==== CORS ====
+// Thêm domain frontend mới (vd: Vercel) qua cấu hình Cors:AllowedOrigins
+// hoặc biến môi trường Cors__AllowedOrigins__0, Cors__AllowedOrigins__1, ...
+var extraCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("DevCors", policy =>
     {
         policy
-            .WithOrigins(
+            .WithOrigins(new[]
+            {
                 "http://localhost:3000",  // URL của React App
                 "http://localhost:5500",
                 "http://127.0.0.1:5500",
-                "http://localhost:3000",
                 "https://hrm.frontend.ifanit.io.vn:3000",
                 "https://hrm.frontend.ifanit.io.vn"
-            )
+            }.Concat(extraCorsOrigins.Select(o => o.Trim().TrimEnd('/'))).Distinct().ToArray())
             .AllowAnyMethod()
             .AllowAnyHeader()
             .AllowCredentials();
@@ -357,6 +374,18 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
     app.MapOpenApi(); // nếu bạn đang dùng OpenAPI v8 (tùy gói)
+}
+
+// Chạy sau reverse proxy (FastPanel/nginx, Cloudflare Tunnel) chỉ nhận HTTP nội bộ: ép scheme = https
+// để link avatar/PDF tạo từ Request.Scheme là https (tránh trình duyệt chặn mixed content).
+// Bật bằng cấu hình App:ForceHttpsScheme=true (biến môi trường App__ForceHttpsScheme=true).
+if (app.Configuration.GetValue<bool>("App:ForceHttpsScheme"))
+{
+    app.Use((context, next) =>
+    {
+        context.Request.Scheme = "https";
+        return next(context);
+    });
 }
 
 app.UseRouting();

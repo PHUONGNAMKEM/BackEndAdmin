@@ -22,7 +22,7 @@ namespace DeTaiNhanSu.Services.Email
             msg.Body = new BodyBuilder { HtmlBody = html ?? string.Empty }.ToMessageBody();
 
             using var client = new SmtpClient();
-            await client.ConnectAsync(_opt.Host, _opt.Port, SecureSocketOptions.SslOnConnect, ct); // 465 implicit SSL
+            await client.ConnectAsync(_opt.Host, _opt.Port, SecureSocketOptions.Auto, ct); // 465 -> SSL, 587/2525 -> STARTTLS
             await client.AuthenticateAsync(_opt.User, _opt.Pass, ct);
             await client.SendAsync(msg, ct);
             await client.DisconnectAsync(true, ct);

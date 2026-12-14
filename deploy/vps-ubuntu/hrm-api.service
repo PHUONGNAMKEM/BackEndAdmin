@@ -1,0 +1,26 @@
+[Unit]
+Description=HRM API (ASP.NET Core - DeTaiNhanSu)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hrm
+Group=hrm
+# Code ghi avatar/PDF vào Directory.GetCurrentDirectory()/wwwroot => phải chạy trong thư mục app.
+WorkingDirectory=/opt/hrm-api
+ExecStart=__DOTNET__ /opt/hrm-api/DeTaiNhanSu.dll
+# Cấu hình + bí mật (chuỗi kết nối, JWT, SMTP...) nằm ở đây, không nằm trong git.
+EnvironmentFile=/etc/hrm-api/hrm-api.env
+Environment=HOME=/var/lib/hrm-api
+Environment=DOTNET_NOLOGO=1
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+# Nếu SQL Server chưa lên kịp sau khi reboot, app thoát và systemd tự chạy lại.
+Restart=always
+RestartSec=10
+KillSignal=SIGINT
+TimeoutStopSec=30
+SyslogIdentifier=hrm-api
+
+[Install]
+WantedBy=multi-user.target

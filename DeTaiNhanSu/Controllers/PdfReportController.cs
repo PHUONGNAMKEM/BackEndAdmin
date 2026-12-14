@@ -571,7 +571,8 @@ namespace DeTaiNhanSu.Controllers
                             {
                                 Gender.female => "Nữ",
                                 Gender.male => "Nam",
-                                Gender.other => "Khác"
+                                Gender.other => "Khác",
+                                _ => "Chưa cập nhật" // Gender null (vd tài khoản tạo qua /register)
                             };
                             //table.Cell().Element(ValueStyle).Text(emp.Gender);
                             table.Cell().Element(ValueStyle).Text(genderVietnamese);
@@ -856,7 +857,8 @@ namespace DeTaiNhanSu.Controllers
                             {
                                 Gender.female => "Nữ",
                                 Gender.male => "Nam",
-                                Gender.other => "Khác"
+                                Gender.other => "Khác",
+                                _ => "Chưa cập nhật" // Gender null (vd tài khoản tạo qua /register)
                             };
                             //table.Cell().Element(ValueStyle).Text(emp.Gender);
                             table.Cell().Element(ValueStyle).Text(genderVietnamese);

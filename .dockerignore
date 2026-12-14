@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/publish/
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/*firebase-adminsdk*.json
+.git/

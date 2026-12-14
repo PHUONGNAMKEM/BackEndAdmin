@@ -1,0 +1,26 @@
+# SQL Server 2022 Express (miễn phí, được dùng cho production, giới hạn 10GB/DB) cho HRM.
+# - Chỉ mở cổng ở 127.0.0.1 => không lộ ra internet (Docker bỏ qua ufw, nên KHÔNG đổi thành "1433:1433").
+# - Mật khẩu sa nằm trong file .env cạnh file này (setup-vps.sh tự sinh).
+# - Chỉ chạy trên CPU x86_64 (Hetzner CX/CPX). KHÔNG chạy trên ARM (Hetzner CAX).
+name: hrm
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: hrm-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Thieu MSSQL_SA_PASSWORD trong file .env}"
+      # VPS 4GB: giới hạn RAM của SQL Server để còn chỗ cho backend + FastPanel.
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+      # Giờ Việt Nam cho GETDATE() giống máy chủ Windows cũ.
+      TZ: "Asia/Ho_Chi_Minh"
+    ports:
+      - "127.0.0.1:${SQL_PORT:-1433}:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+      - ./backups:/var/opt/mssql/backups
+
+volumes:
+  sqldata:
