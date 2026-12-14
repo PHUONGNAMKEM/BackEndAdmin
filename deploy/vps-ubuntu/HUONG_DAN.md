@@ -194,11 +194,51 @@ Không có file này thì backend vẫn chạy, chỉ bỏ qua push notification
 ## 8. Cập nhật code về sau
 
 ```bash
-cd /root/DeTaiQuanLyNhanSu && git pull
-sudo bash deploy/vps-ubuntu/setup-vps.sh
+cd /root/hrm-src && git pull
+sudo FRONTEND_URL=https://hrm.frontend.ifanit.io.vn bash deploy/vps-ubuntu/setup-vps.sh
 ```
 
 Database, file cấu hình và avatar/PDF đã upload được giữ nguyên.
+
+### 8b. Tự động deploy khi push lên GitHub (GitHub Actions)
+
+Sau khi cài, mỗi lần push lên nhánh `master` của BackEndAdmin:
+1. GitHub build thử. Code lỗi build thì dừng ở đây, VPS không bị đụng tới.
+2. GitHub SSH vào VPS chạy [auto-deploy.sh](auto-deploy.sh): `git pull`, build, thay app, restart, kiểm tra API.
+3. Bản mới không chạy thì script tự trả lại bản cũ. Tab **Actions** trên GitHub báo đỏ.
+
+`auto-deploy.sh` **không** áp dụng thay đổi về database (file `.sql`), file env, nginx hay `hrm-api.service`. Khi commit có các thay đổi đó, log sẽ nhắc bạn chạy tay `setup-vps.sh` như trên.
+
+**Cài 1 lần, trên VPS:**
+```bash
+# 1. Tạo khoá riêng cho GitHub (không đặt mật khẩu cho khoá)
+ssh-keygen -t ed25519 -N '' -C github-actions-hrm -f /root/.ssh/hrm_deploy
+
+# 2. Cho phép khoá này đăng nhập, nhưng CHỈ chạy được auto-deploy.sh (không mở được shell)
+echo "restrict,command=\"/bin/bash /root/hrm-src/deploy/vps-ubuntu/auto-deploy.sh\" $(cat /root/.ssh/hrm_deploy.pub)" >> /root/.ssh/authorized_keys
+
+# 3. Thử chạy tay 1 lần (lần đầu sẽ build lại bản hiện tại)
+bash /root/hrm-src/deploy/vps-ubuntu/auto-deploy.sh
+
+# 4. In ra 2 giá trị để dán vào GitHub
+echo "===== VPS_KNOWN_HOSTS ====="; echo "103.72.56.46 $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+echo "===== VPS_SSH_KEY (copy cả dòng BEGIN và END) ====="; cat /root/.ssh/hrm_deploy
+```
+
+**Trên GitHub:** repo BackEndAdmin → **Settings → Secrets and variables → Actions → New repository secret**, tạo 3 secret:
+
+| Name | Value |
+|---|---|
+| `VPS_HOST` | `103.72.56.46` |
+| `VPS_KNOWN_HOSTS` | dòng in ra ở mục `VPS_KNOWN_HOSTS` |
+| `VPS_SSH_KEY` | toàn bộ khoá in ra, gồm cả dòng `-----BEGIN…` và `-----END…` |
+
+Xong vào tab **Actions → Deploy backend lên VPS → Run workflow** để thử.
+
+- Xem log deploy trên VPS: `tail -n 50 /var/log/hrm-deploy.log`.
+- Ép build lại dù không có commit mới: `FORCE=1 bash /root/hrm-src/deploy/vps-ubuntu/auto-deploy.sh`.
+- Thu hồi quyền deploy: xoá dòng `github-actions-hrm` trong `/root/.ssh/authorized_keys`.
+- **Không sửa code trực tiếp trong `/root/hrm-src`** trên VPS, vì `git pull` sẽ không chạy được. Sửa trên máy rồi push.
 
 ## 9. Sao lưu database
 

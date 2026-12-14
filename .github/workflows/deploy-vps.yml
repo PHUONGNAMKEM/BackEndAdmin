@@ -1,0 +1,80 @@
+# Push lên master -> build thử trên GitHub -> SSH vào VPS chạy deploy/vps-ubuntu/auto-deploy.sh
+#
+# Cần 3 secret (Settings -> Secrets and variables -> Actions -> New repository secret):
+#   VPS_HOST         IP VPS, vd 103.72.56.46
+#   VPS_SSH_KEY      khoá riêng (private key) dành riêng cho deploy
+#   VPS_KNOWN_HOSTS  dòng khoá máy chủ của VPS (chống giả mạo máy chủ)
+# Trên VPS, khoá này bị khoá cứng (forced command) chỉ chạy được auto-deploy.sh, không mở được shell.
+# Xem hướng dẫn cài: deploy/vps-ubuntu/HUONG_DAN.md, mục "Tự động deploy".
+
+name: Deploy backend lên VPS
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'tools/**'
+  workflow_dispatch: {}   # nút "Run workflow" để chạy tay
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build thử
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: dotnet build
+        run: dotnet build DeTaiNhanSu/DeTaiNhanSu.csproj -c Release --nologo
+
+  deploy:
+    name: Deploy lên VPS
+    needs: build
+    # Chỉ chạy ở repo chính, không chạy ở bản fork
+    if: github.repository == 'PHUONGNAMKEM/BackEndAdmin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Kiểm tra secret
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -n "$VPS_HOST" ] || missing="$missing VPS_HOST"
+          [ -n "$VPS_SSH_KEY" ] || missing="$missing VPS_SSH_KEY"
+          [ -n "$VPS_KNOWN_HOSTS" ] || missing="$missing VPS_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "::error::Thiếu secret:$missing (Settings -> Secrets and variables -> Actions)"
+            exit 1
+          fi
+
+      - name: SSH vào VPS và chạy auto-deploy.sh
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Lệnh thực sự chạy do VPS quyết định (command= trong authorized_keys).
+          ssh -i ~/.ssh/deploy_key \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o ServerAliveInterval=30 -o ConnectTimeout=20 \
+              "root@$VPS_HOST" deploy
+
+      - name: Xoá khoá
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
