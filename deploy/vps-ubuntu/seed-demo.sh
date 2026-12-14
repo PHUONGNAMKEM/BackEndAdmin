@@ -33,5 +33,5 @@ docker cp "$tmp" hrm-sqlserver:/tmp/demo.sql
 rm -f "$tmp"
 docker exec -e SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" hrm-sqlserver \
     /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -f 65001 -d "$db" -i /tmp/demo.sql
-docker exec hrm-sqlserver rm -f /tmp/demo.sql || true
+docker exec -u 0 hrm-sqlserver rm -f /tmp/demo.sql || true   # file do docker cp tạo thuộc root
 log "Xong."
