@@ -1,4 +1,6 @@
-﻿using DeTaiNhanSu.DbContextProject;
+﻿using Microsoft.AspNetCore.Authorization;
+using DeTaiNhanSu.Common;
+using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Models;
 using DeTaiNhanSu.Enums; // ĐÃ THÊM USING ENUMS
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +15,7 @@ using System;
 namespace DeTaiNhanSu.Controllers
 {
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập
     [Route("api/[controller]")]
     public class SalaryController : ControllerBase
     {
@@ -36,6 +39,7 @@ namespace DeTaiNhanSu.Controllers
         // GET /api/Salary - ĐÃ CHỈNH SỬA ENUM
         // =================================================================
         [HttpGet]
+        [Authorize(Roles = CurrentUser.StaffRoles)]
         public async Task<IActionResult> GetSalaries(
         [FromQuery] string? q,
         [FromQuery] int current = 1,
@@ -167,6 +171,10 @@ namespace DeTaiNhanSu.Controllers
             {
                 return CreateErrorResponse(404, "Không tìm thấy bản ghi lương này.");
             }
+
+            // Nhân viên thường chỉ được xem phiếu lương của chính mình
+            if (!await User.CanAccessEmployeeAsync(_context, salaryRecord.EmployeeId))
+                return CreateErrorResponse(403, "Bạn chỉ được xem phiếu lương của chính mình.");
 
             // 2. Cấu trúc danh sách các khoản mục chi tiết
             // ĐÃ CHỈNH SỬA: item.Type là Enum, cần gọi ToString()

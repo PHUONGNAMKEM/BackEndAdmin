@@ -1,4 +1,6 @@
-﻿using DeTaiNhanSu.DbContextProject;
+﻿using Microsoft.AspNetCore.Authorization;
+using DeTaiNhanSu.Common;
+using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Enums;
 using DeTaiNhanSu.Models;
 using DeTaiNhanSu.Services.Notification;
@@ -50,6 +52,7 @@ namespace DeTaiNhanSu.Controllers
     }
 
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập; từng API bên dưới giới hạn thêm theo role
     [Route("api/[controller]")]
     public class PayrollController : ControllerBase
     {
@@ -76,6 +79,7 @@ namespace DeTaiNhanSu.Controllers
         // GET /api/Salary/payrollruns
         // =================================================================
         [HttpGet("payrollruns")]
+        [Authorize(Roles = CurrentUser.StaffRoles)]
         public async Task<IActionResult> GetPayrollRuns(
             [FromQuery] string? q,
             [FromQuery] int current = 1,
@@ -375,7 +379,8 @@ namespace DeTaiNhanSu.Controllers
             decimal bhytRate = await GetGlobalSettingValue("EMP_BHYT_RATE", 0.015m);
             decimal bhtnRate = await GetGlobalSettingValue("EMP_BHTN_RATE", 0.01m);
 
-            decimal insuranceSalary = contract.InsuranceSalary.HasValue && contract.InsuranceSalary.Value > 0 ? contract.InsuranceSalary.Value : contract.BasicSalary;
+            // InsuranceSalary = null -> đóng BH theo lương cơ bản; = 0 -> không tham gia BH bắt buộc (thực tập, thử việc).
+            decimal insuranceSalary = contract.InsuranceSalary.HasValue ? Math.Max(contract.InsuranceSalary.Value, 0m) : contract.BasicSalary;
             decimal tongBaoHiem = (bhxhRate + bhytRate + bhtnRate) * insuranceSalary;
 
             decimal luongNgayCongThucTe = luongMotNgayCong * tongCongThucTe;
@@ -414,6 +419,7 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("performance/{employeeId}")]
         public async Task<IActionResult> GetPerformance(Guid employeeId, [FromQuery] string? month)
         {
+            if (!await User.CanAccessEmployeeAsync(_context, employeeId)) return CreateErrorResponse(403, "Bạn chỉ được xem bảng lương của chính mình.");
             if (!await _context.Employees.AnyAsync(e => e.Id == employeeId)) return CreateErrorResponse(404, "Không tìm thấy nhân viên với ID được cung cấp.");
             if (string.IsNullOrEmpty(month)) month = DateTime.Now.ToString("yyyy-MM");
 
@@ -484,6 +490,7 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("daily/{employeeId}")]
         public async Task<IActionResult> GetDailyDetails(Guid employeeId, [FromQuery] string? month)
         {
+            if (!await User.CanAccessEmployeeAsync(_context, employeeId)) return CreateErrorResponse(403, "Bạn chỉ được xem chi tiết công của chính mình.");
             // 1. VALIDATION CƠ BẢN
             if (!await _context.Employees.AnyAsync(e => e.Id == employeeId))
                 return CreateErrorResponse(404, "Không tìm thấy nhân viên với ID được cung cấp.");
@@ -730,6 +737,7 @@ namespace DeTaiNhanSu.Controllers
         // ĐÃ TÍCH HỢP TÌM KIẾM THEO PHÒNG BAN, TỪ KHÓA, SẮP XẾP, PHÂN TRANG
         // =================================================================
         [HttpGet("performance-batch")]
+        [Authorize(Roles = CurrentUser.StaffRoles)]
         public async Task<IActionResult> GetPerformanceBatch(
            [FromQuery] string? month,
            [FromQuery] string? q,             // Tham số tìm kiếm (Tên/Mã NV)
@@ -930,6 +938,7 @@ namespace DeTaiNhanSu.Controllers
         // API CHỐT LƯƠNG HÀNG LOẠT (FINALIZED)
         // =================================================================
         [HttpPost("finalize-batch")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> FinalizeBatchPayroll([FromBody] FinalizeBatchPayrollRequest request)
         {
             // ... (Phần này sử dụng CalculateEmployeePayroll nên không cần thay đổi)

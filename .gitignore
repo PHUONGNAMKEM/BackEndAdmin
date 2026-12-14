@@ -30,3 +30,12 @@ DeTaiNhanSu/appsettings.Development.json
 **/appsettings.Local.json
 
 DeTaiNhanSu/plexiform-muse-461800-t5-firebase-adminsdk-fbsvc-c4311f1d67.json
+
+# Quy trình deploy nội bộ (chỉ lưu trên máy, không đưa lên GitHub)
+QUY_TRINH_DEPLOY.md
+
+# File backup database (chứa dữ liệu nhân sự)
+*.bak
+
+# Báo cáo kiểm thử có mật khẩu demo (chỉ lưu trên máy)
+BAO_CAO_KIEM_THU_HRM.md

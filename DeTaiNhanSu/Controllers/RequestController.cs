@@ -1,4 +1,5 @@
-﻿using DeTaiNhanSu.DbContextProject;
+﻿using DeTaiNhanSu.Common;
+using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Models;
 using DeTaiNhanSu.Enums;
 using Microsoft.AspNetCore.Mvc;
@@ -82,6 +83,10 @@ namespace DeTaiNhanSu.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateRequest([FromBody] CreateRequestSeparatedDto requestDto)
         {
+            // Nhân viên chỉ được tạo đơn cho chính mình (HR/Admin/Manager được tạo hộ)
+            if (requestDto.EmployeeId != Guid.Empty && !await User.CanAccessEmployeeAsync(_context, requestDto.EmployeeId))
+                return StatusCode(403, new { statusCode = 403, success = false, message = "Bạn chỉ được tạo đơn cho chính mình." });
+
             // 1. Kiểm tra đầu vào và Logic
             if (requestDto.EmployeeId == Guid.Empty || requestDto.FromDate == DateOnly.MinValue)
             {
@@ -93,12 +98,19 @@ namespace DeTaiNhanSu.Controllers
             }
 
             // 2. CHUYỂN ĐỔI CHUỖI GIỜ SANG TIMESPAN AN TOÀN
-            TimeSpan startTimeSpan;
+            TimeSpan? startTimeSpan = null;
             TimeSpan? endTimeSpan = null;
 
-            if (!TimeSpan.TryParse(requestDto.StartTime, out startTimeSpan))
+            // Nghỉ phép theo ngày không bắt buộc giờ; OT thì bắt buộc giờ bắt đầu.
+            if (!string.IsNullOrWhiteSpace(requestDto.StartTime))
             {
-                return CreateErrorResponse(400, "Định dạng StartTime không hợp lệ. Vui lòng nhập giờ theo định dạng HH:mm:ss.");
+                if (!TimeSpan.TryParse(requestDto.StartTime, out var parsedStart))
+                    return CreateErrorResponse(400, "Định dạng StartTime không hợp lệ. Vui lòng nhập giờ theo định dạng HH:mm:ss.");
+                startTimeSpan = parsedStart;
+            }
+            else if (requestDto.Category == RequestCategory.ot)
+            {
+                return CreateErrorResponse(400, "Yêu cầu OT cần có giờ bắt đầu (StartTime, định dạng HH:mm:ss).");
             }
 
             if (!string.IsNullOrEmpty(requestDto.EndTime) && TimeSpan.TryParse(requestDto.EndTime, out TimeSpan tempEndTime))
@@ -216,6 +228,13 @@ namespace DeTaiNhanSu.Controllers
         {
             var initialQuery = _context.Requests.Include(r => r.Employee).AsQueryable();
 
+            // Nhân viên thường chỉ thấy đơn của chính mình
+            if (!User.IsStaff())
+            {
+                var ownEmpId = await User.GetEmployeeIdAsync(_context);
+                initialQuery = ownEmpId.HasValue ? initialQuery.Where(r => r.EmployeeId == ownEmpId.Value) : initialQuery.Where(r => false);
+            }
+
             IQueryable<Request> query = initialQuery;
 
             // 1. KIỂM TRA ĐIỀU KIỆN 404
@@ -318,8 +337,13 @@ namespace DeTaiNhanSu.Controllers
         // API 3: DUYỆT HOẶC TỪ CHỐI
         // =================================================================
         [HttpPut("process/{requestId}")]
+        [Authorize(Roles = CurrentUser.StaffRoles)] // Chỉ HR/Admin/Manager được duyệt đơn
         public async Task<IActionResult> ProcessRequest(Guid requestId, [FromBody] ProcessRequestDto request)
         {
+            // Người duyệt luôn là tài khoản đang đăng nhập (không tin ApproverUserId client gửi lên)
+            var currentUserId = User.GetUserId();
+            if (currentUserId.HasValue) request.ApproverUserId = currentUserId.Value;
+
             // 1. Kiểm tra đầu vào cơ bản
             if (request.ApproverUserId == Guid.Empty || (request.NewStatus != RequestStatus.approved && request.NewStatus != RequestStatus.rejected))
             {

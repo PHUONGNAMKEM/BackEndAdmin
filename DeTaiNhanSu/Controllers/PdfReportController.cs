@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using DeTaiNhanSu.Common;
+using System.Globalization;
 using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -30,6 +31,10 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("payslip-report-pdf/{salaryId}")]
         public async Task<IActionResult> ExportPayslip(Guid salaryId)
         {
+            var salaryOwnerId = await _db.Salaries.AsNoTracking().Where(s => s.Id == salaryId).Select(s => (Guid?)s.EmployeeId).FirstOrDefaultAsync();
+            if (salaryOwnerId.HasValue && !await User.CanAccessEmployeeAsync(_db, salaryOwnerId.Value))
+                return StatusCode(403, new { statusCode = 403, success = false, message = "Bạn chỉ được xem phiếu lương của chính mình." });
+
             // 1. LẤY DỮ LIỆU (Giống SalaryController)
             var salary = await _db.Salaries
                 .AsNoTracking()
@@ -452,6 +457,9 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("profile-report-pdf/{employeeId}")]
         public async Task<IActionResult> ExportEmployeeProfile(Guid employeeId)
         {
+            if (!await User.CanAccessEmployeeAsync(_db, employeeId))
+                return StatusCode(403, new { statusCode = 403, success = false, message = "Bạn chỉ được xem hồ sơ của chính mình." });
+
             // 1. LẤY DỮ LIỆU
             var emp = await _db.Employees
                 .AsNoTracking()
@@ -736,6 +744,9 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("profile-report-pdf-mobile/{employeeId}")]
         public async Task<IActionResult> ExportEmployeeProfileMobile(Guid employeeId, [FromQuery] string returnType = "url")
         {
+            if (!await User.CanAccessEmployeeAsync(_db, employeeId))
+                return StatusCode(403, new { statusCode = 403, success = false, message = "Bạn chỉ được xem hồ sơ của chính mình." });
+
             // 1. LẤY DỮ LIỆU
             var emp = await _db.Employees
                 .AsNoTracking()
@@ -799,7 +810,7 @@ namespace DeTaiNhanSu.Controllers
                             col.Item().Text("CÔNG TY TNHH MTV CÔNG NGHỆ 3IT").Bold().FontSize(20).FontColor(Colors.Blue.Medium);
                             col.Item().Text("Address: 140 Đường Lê Trọng Tấn, Tây Thạnh, Tân Phú, TP.HCM").FontSize(12).FontColor(Colors.Grey.Darken1);
                             col.Item().Text("Hotline: (028) 3838 3838").FontSize(12).FontColor(Colors.Grey.Darken1);
-                            col.Item().Text("Contact: contact@huynhthanhson.io.vn").FontSize(12).FontColor(Colors.Grey.Darken1);
+                            col.Item().Text($"Contact: {DeTaiNhanSu.Common.CompanyInfo.ContactEmail}").FontSize(12).FontColor(Colors.Grey.Darken1);
                         });
 
                         // [YÊU CẦU 1]: Thêm hình ảnh nhân viên
@@ -1074,6 +1085,10 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("payslip-report-pdf-mobile/{salaryId}")]
         public async Task<IActionResult> ExportPayslipMobile(Guid salaryId, [FromQuery] string returnType = "url")
         {
+            var salaryOwnerId = await _db.Salaries.AsNoTracking().Where(s => s.Id == salaryId).Select(s => (Guid?)s.EmployeeId).FirstOrDefaultAsync();
+            if (salaryOwnerId.HasValue && !await User.CanAccessEmployeeAsync(_db, salaryOwnerId.Value))
+                return StatusCode(403, new { statusCode = 403, success = false, message = "Bạn chỉ được xem phiếu lương của chính mình." });
+
             // 1. LẤY DỮ LIỆU (Giữ nguyên)
             var salary = await _db.Salaries
                 .AsNoTracking()
@@ -1295,6 +1310,7 @@ namespace DeTaiNhanSu.Controllers
         }
 
         [HttpGet("general-report-pdf")]
+        [Authorize(Roles = CurrentUser.StaffRoles)]
         public async Task<IActionResult> ExportGeneralReport(int month, int year, [FromQuery] string returnType = "stream")
         {
             // ======================================================================================

@@ -20,9 +20,10 @@ namespace DeTaiNhanSu.Services.Auth
         private readonly AppDbContext _db;
         private readonly IPasswordHasher<User> _hasher;
         private readonly IConfiguration _cfg;
-        private readonly IEmailSender _email;
+        // Gửi trực tiếp (không qua hàng đợi nền): email chứa mật khẩu/OTP, cần báo lỗi ngay nếu không gửi được.
+        private readonly MailKitEmailSender _email;
 
-        public AuthService(AppDbContext db, IPasswordHasher<User> hasher, IConfiguration cfg, IEmailSender email)
+        public AuthService(AppDbContext db, IPasswordHasher<User> hasher, IConfiguration cfg, MailKitEmailSender email)
         {
             _db = db;
             _hasher = hasher;
@@ -431,7 +432,7 @@ namespace DeTaiNhanSu.Services.Auth
             var subject = "[HRM] Cấp lại mật khẩu đăng nhập";
 
             // Các biến cấu hình giao diện
-            string helpEmail = "support@huynhthanhson.io.vn";
+            string helpEmail = DeTaiNhanSu.Common.CompanyInfo.SupportEmail;
             string companyName = "Công Ty TNHH NPS";
             string companyAddress = "140 Lê Trọng Tấn, Tây Thạnh, Tân Phú";
             string loginUrl = _cfg["App:FrontendUrl"] ?? "https://hrm.frontend.ifanit.io.vn";
@@ -584,7 +585,7 @@ namespace DeTaiNhanSu.Services.Auth
             var subject = "[HRM] Khôi phục mật khẩu đăng nhập";
 
             // Cấu hình (Có thể đưa vào appsettings.json)
-            string helpEmail = "support@huynhthanhson.io.vn";
+            string helpEmail = DeTaiNhanSu.Common.CompanyInfo.SupportEmail;
             string companyName = "Công Ty TNHH NPS";
             string companyAddress = "140 Lê Trọng Tấn, Tây Thạnh, Tân Phú";
             string loginUrl = _cfg["App:FrontendUrl"] ?? "https://hrm.frontend.ifanit.io.vn"; // Link đăng nhập của bạn    

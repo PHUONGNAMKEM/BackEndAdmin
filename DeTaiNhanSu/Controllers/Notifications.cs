@@ -1,4 +1,5 @@
-﻿using DeTaiNhanSu.DbContextProject;
+﻿using DeTaiNhanSu.Common;
+using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Models;
 using DeTaiNhanSu.Services.Notification;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,7 @@ using NotificationModel = DeTaiNhanSu.Models.Notification; // Add this alias to 
 namespace DeTaiNhanSu.Controllers
 {
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập
     [Route("api/[controller]")]
     public class Notifications : ControllerBase
     {
@@ -191,6 +193,13 @@ namespace DeTaiNhanSu.Controllers
 
             IQueryable<UserNotification> query = initialQuery;
 
+            // Nhân viên thường chỉ thấy thông báo gửi cho chính mình
+            if (!User.IsStaff())
+            {
+                var me = User.GetUserId();
+                query = me.HasValue ? query.Where(un => un.UserId == me.Value) : query.Where(un => false);
+            }
+
             if (!string.IsNullOrEmpty(q))
             {
                 string searchTrimmed = q.Trim();
@@ -311,6 +320,9 @@ namespace DeTaiNhanSu.Controllers
         [HttpPut("mark-as-read/{notificationId}")]
         public async Task<IActionResult> MarkAsRead(Guid notificationId, [FromQuery] Guid userId)
         {
+            // Chỉ được đánh dấu đã đọc thông báo của chính mình (Staff được thao tác hộ)
+            if (!User.IsStaff() && User.GetUserId() != userId)
+                return StatusCode(403, new { Success = false, Message = "Bạn chỉ được đánh dấu thông báo của chính mình." });
             try
             {
                 var userNotification = await _context.UserNotifications
@@ -581,6 +593,7 @@ namespace DeTaiNhanSu.Controllers
 
         // Endpoint demo để test nhanh - chỉ cần bấm vào
         [HttpGet("test-notification")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> TestNotification()
         {
             try

@@ -84,6 +84,18 @@ namespace DeTaiNhanSu.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> Register(RegisterRequest req, CancellationToken ct)
         {
+            // Không cho người lạ tự đăng ký qua Internet: chỉ Admin, hoặc lệnh chạy ngay trên server
+            // (deploy/vps-ubuntu/create-account.sh gọi http://127.0.0.1, không đi qua nginx).
+            // Tài khoản nhân viên được tạo khi HR thêm nhân viên, hoặc Admin tạo ở mục Người dùng.
+            var remoteIp = HttpContext.Connection.RemoteIpAddress;
+            bool isLocalCall = remoteIp != null && System.Net.IPAddress.IsLoopback(remoteIp)
+                               && !Request.Headers.ContainsKey("X-Forwarded-For");
+            if (!isLocalCall && !User.IsInRole("Admin"))
+                return this.FAIL(StatusCodes.Status403Forbidden, "Chức năng tự đăng ký đã tắt. Hãy liên hệ HR/Admin để được cấp tài khoản.");
+
+            if (string.IsNullOrWhiteSpace(req.Username) || string.IsNullOrWhiteSpace(req.Password) || string.IsNullOrWhiteSpace(req.Email))
+                return this.FAIL(StatusCodes.Status400BadRequest, "Vui lòng nhập đủ tên đăng nhập, mật khẩu và email.");
+
             try
             {
                 var token = await _authService.RegisterAsync(req, ct);

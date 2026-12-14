@@ -504,7 +504,7 @@ namespace DeTaiNhanSu.Controllers
 
                 // hợp đồng mới hôm nay
                 var newContractsQuery = _db.Contracts.AsNoTracking()
-                    .Where(x => x.Status != ContractStatus.terminated);
+                    .Where(x => x.Status != ContractStatus.terminated && !x.Employee.IsDeleted);
 
                 var newContractsList = await GetNewContractsListAsync(newContractsQuery, ct);
 
@@ -597,6 +597,7 @@ namespace DeTaiNhanSu.Controllers
             // Thực thi ngay (ToListAsync) để trả về List ID
             return await _db.Contracts.AsNoTracking()
                 .Where(c => c.Status != DeTaiNhanSu.Enums.ContractStatus.terminated &&
+                            !c.Employee.IsDeleted && // bỏ nhân viên đã xoá (xoá mềm)
                             c.StartDate <= todayDO &&
                             (c.EndDate == null || c.EndDate >= todayDO))
                 .Select(c => c.EmployeeId)
@@ -609,7 +610,8 @@ namespace DeTaiNhanSu.Controllers
         {
             // Thực thi ngay (ToListAsync) để trả về List ID
             return await _db.Contracts.AsNoTracking()
-                .Where(c => c.Status != DeTaiNhanSu.Enums.ContractStatus.terminated)
+                .Where(c => c.Status != DeTaiNhanSu.Enums.ContractStatus.terminated &&
+                            !c.Employee.IsDeleted) // bỏ nhân viên đã xoá (xoá mềm)
                 .Select(c => c.EmployeeId)
                 .Distinct()
                 .ToListAsync(ct);
@@ -624,6 +626,7 @@ namespace DeTaiNhanSu.Controllers
             return _db.Contracts.AsNoTracking()
                 .Include(c => c.Employee)
                 .Where(c => c.Status != DeTaiNhanSu.Enums.ContractStatus.terminated &&
+                            !c.Employee.IsDeleted &&
                             c.EndDate != null &&
                             c.EndDate >= todayDO &&
                             c.EndDate <= untilDO);
@@ -903,11 +906,17 @@ namespace DeTaiNhanSu.Controllers
                 .Select(e => new { e.HireDate })
                 .ToListAsync(ct);
 
-            var quitsRaw = await _db.Contracts
+            // Nghỉ việc = HĐ đã chấm dứt mà KHÔNG có HĐ nào khác của cùng nhân viên bắt đầu sau đó
+            // (HĐ thử việc -> chính thức, hay gia hạn HĐ thì không tính là nghỉ việc).
+            var contractsRaw = await _db.Contracts
                     .AsNoTracking()
-                    .Where(c => c.Status == DeTaiNhanSu.Enums.ContractStatus.terminated && c.EndDate != null)
-                    .Select(c => new { TerminationDate = c.EndDate })
+                    .Select(c => new { c.Id, c.EmployeeId, c.StartDate, c.EndDate, c.Status })
                     .ToListAsync(ct);
+            var quitsRaw = contractsRaw
+                    .Where(c => c.Status == DeTaiNhanSu.Enums.ContractStatus.terminated && c.EndDate != null)
+                    .Where(c => !contractsRaw.Any(o => o.EmployeeId == c.EmployeeId && o.Id != c.Id && o.StartDate > c.StartDate))
+                    .Select(c => new { TerminationDate = c.EndDate })
+                    .ToList();
 
             var labels = new List<string>();
             var hires = new List<int>();

@@ -79,7 +79,13 @@ builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 
 // ==== Email ====
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
-builder.Services.AddScoped<IEmailSender, MailKitEmailSender>();
+DeTaiNhanSu.Common.CompanyInfo.Configure(builder.Configuration);
+// Gửi thật qua SMTP (MailKit). Controller/worker dùng IEmailSender = hàng đợi nền,
+// để API không phải chờ Gmail (1-3s). AuthService (mật khẩu) gửi trực tiếp để biết ngay nếu lỗi.
+builder.Services.AddSingleton<MailKitEmailSender>();
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<IEmailSender, QueuedEmailSender>();
+builder.Services.AddHostedService<EmailDispatchWorker>();
 
 // ==== Notification Services ====
 builder.Services.AddScoped<IFirebaseMessagingService, FirebaseMessagingService>();

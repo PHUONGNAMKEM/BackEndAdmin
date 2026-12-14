@@ -1,4 +1,5 @@
-﻿using DeTaiNhanSu.DbContextProject;
+﻿using DeTaiNhanSu.Common;
+using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Enums;
 using DeTaiNhanSu.Dtos; // Import DTO bạn vừa tạo
 using Microsoft.AspNetCore.Authorization;
@@ -17,6 +18,7 @@ using DeTaiNhanSu.Dtos.CourseDtoFol; // Cho [Display]
 namespace DeTaiNhanSu.Controllers
 {
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập cho mọi báo cáo
     [Route("api/[controller]")]
     public class ReportController : ControllerBase
     {
@@ -246,6 +248,8 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("personal-training-record-report/{employeeId}")]
         public async Task<IActionResult> ExportEmployeeTranscript(Guid employeeId, CancellationToken ct)
         {
+            if (!await User.CanAccessEmployeeAsync(_db, employeeId, ct))
+                return StatusCode(403, new { statusCode = 403, success = false, message = "Bạn không có quyền xem dữ liệu của nhân viên khác." });
             try
             {
                 // 1. Lấy thông tin nhân viên (Header)
@@ -367,6 +371,7 @@ namespace DeTaiNhanSu.Controllers
         }
 
         [HttpGet("attendance-report")]
+        [Authorize(Roles = CurrentUser.StaffRoles)]
         public async Task<IActionResult> ExportAttendanceDetail(
             [FromQuery] DateOnly? fromDate,
             [FromQuery] DateOnly? toDate,
@@ -499,6 +504,7 @@ namespace DeTaiNhanSu.Controllers
         }
 
         [HttpGet("salaries-table-report")]
+        [Authorize(Roles = CurrentUser.StaffRoles)]
         public async Task<IActionResult> ExportRewardPenalty(
             [FromQuery] DateOnly? fromDate,
             [FromQuery] DateOnly? toDate,
@@ -625,6 +631,7 @@ namespace DeTaiNhanSu.Controllers
         }
 
         [HttpGet("export-summary")]
+        [Authorize(Roles = CurrentUser.StaffRoles)]
         public async Task<IActionResult> ExportSalarySummary(Guid payrollRunId, CancellationToken ct)
         {
             try

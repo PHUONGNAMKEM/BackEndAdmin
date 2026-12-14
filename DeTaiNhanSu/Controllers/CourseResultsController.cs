@@ -179,6 +179,10 @@ public class CourseResultsController : ControllerBase
    [Authorize]
     public async Task<IActionResult> Submit([FromBody] SubmitAnswerRequest req, CancellationToken ct)
     {
+        // Chỉ được nộp bài cho chính mình
+        if (!await User.CanAccessEmployeeAsync(_db, req.EmployeeId, ct))
+            return this.FAIL(StatusCodes.Status403Forbidden, "Bạn chỉ được nộp bài cho chính mình.");
+
         // Validate cơ bản
         var question = await _db.CourseQuestions
             .AsNoTracking()
@@ -397,6 +401,10 @@ public class CourseResultsController : ControllerBase
    [Authorize]
     public async Task<IActionResult> BulkSubmit([FromBody] BulkSubmitRequest req, CancellationToken ct)
     {
+        // Chỉ được nộp bài cho chính mình
+        if (req is not null && !await User.CanAccessEmployeeAsync(_db, req.EmployeeId, ct))
+            return this.FAIL(StatusCodes.Status403Forbidden, "Bạn chỉ được nộp bài cho chính mình.");
+
         // --- Validate đầu vào cơ bản ---
         if (req is null || req.Answers is null || req.Answers.Count == 0)
             return this.FAIL(StatusCodes.Status400BadRequest, "Danh sách đáp án trống.");

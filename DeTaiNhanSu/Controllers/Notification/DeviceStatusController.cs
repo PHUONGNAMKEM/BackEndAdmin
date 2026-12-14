@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace DeTaiNhanSu.Controllers.Notification
 {
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập (app mobile gửi kèm token)
     [Route("api/[controller]")]
     public class DeviceStatusController : ControllerBase
     {
@@ -16,6 +17,7 @@ namespace DeTaiNhanSu.Controllers.Notification
         }
 
         [HttpGet("all")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> GetAllDeviceStatuses()
         {
             try
@@ -30,6 +32,7 @@ namespace DeTaiNhanSu.Controllers.Notification
         }
 
         [HttpGet("open")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> GetOpenDevices()
         {
             try
@@ -44,6 +47,7 @@ namespace DeTaiNhanSu.Controllers.Notification
         }
 
         [HttpGet("closed")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> GetClosedDevices()
         {
             try
@@ -58,6 +62,7 @@ namespace DeTaiNhanSu.Controllers.Notification
         }
 
         [HttpGet("check/{deviceId}")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> CheckDeviceStatus(string deviceId)
         {
             try

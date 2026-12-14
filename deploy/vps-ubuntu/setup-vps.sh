@@ -203,6 +203,11 @@ Smtp__User=
 Smtp__Pass=
 Smtp__FromEmail=
 Smtp__DisplayName=HRM System
+# Không gửi mail tới các domain này (vd. email nhân viên demo). Phân cách bằng dấu phẩy.
+Smtp__SuppressRecipientDomains=example.com
+
+# Domain email công ty (dùng trong email thông báo, PDF). Để trống = giá trị mặc định trong code.
+Company__EmailDomain=
 
 ContractMaintenance__PeriodMinutes=15
 ContractMaintenance__NotifyWithinDays=30

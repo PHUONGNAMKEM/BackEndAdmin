@@ -1,4 +1,6 @@
-﻿using DeTaiNhanSu.DbContextProject;
+﻿using Microsoft.AspNetCore.Authorization;
+using DeTaiNhanSu.Common;
+using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Enums;
 using DeTaiNhanSu.Models;
 using DeTaiNhanSu.Services;
@@ -37,6 +39,7 @@ namespace DeTaiNhanSu.Controllers
 
 
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập cho toàn bộ API chấm công
     [Route("api/[controller]")]
     public class AttendanceController : ControllerBase
     {
@@ -151,6 +154,7 @@ namespace DeTaiNhanSu.Controllers
         public async Task<IActionResult> Checkin([FromBody] CheckinRequest request, CancellationToken ct = default)
         {
             if (!Guid.TryParse(request.EmployeeId, out var empId)) return CreateErrorResponse(400, "EmployeeId không hợp lệ.");
+            if (!await User.CanAccessEmployeeAsync(_context, empId, ct)) return CreateErrorResponse(403, "Bạn chỉ được chấm công cho chính mình.");
             var (today, vnNowTime) = GetVnTime();
 
             // 1. LẤY CẤU HÌNH & CA LÀM VIỆC
@@ -233,6 +237,7 @@ namespace DeTaiNhanSu.Controllers
         public async Task<IActionResult> Checkout([FromBody] CheckoutRequest request, CancellationToken ct = default)
         {
             if (!Guid.TryParse(request.EmployeeId, out var empId)) return CreateErrorResponse(400, "EmployeeId không hợp lệ.");
+            if (!await User.CanAccessEmployeeAsync(_context, empId, ct)) return CreateErrorResponse(403, "Bạn chỉ được chấm công cho chính mình.");
             var (today, vnNowTime) = GetVnTime(); // Lấy ngày và giờ hiện tại (TimeOnly)
 
             // 1. LẤY CẤU HÌNH & CA LÀM VIỆC & THÔNG TIN CHẤM CÔNG
@@ -435,6 +440,7 @@ namespace DeTaiNhanSu.Controllers
 
         // 1. API cập nhật giờ Đánh Vắng (Update DB + Update Hangfire)
         [HttpPost("update-mark-absent-time")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> UpdateMarkAbsentTime([FromQuery] string time) // time dạng "11:00"
         {
             if (!TimeOnly.TryParse(time, out var timeOnly))
@@ -464,6 +470,7 @@ namespace DeTaiNhanSu.Controllers
 
         // 2. API cập nhật giờ Auto Checkout
         [HttpPost("update-auto-checkout-time")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> UpdateAutoCheckoutTime([FromQuery] string time) // time dạng "23:59"
         {
             if (!TimeOnly.TryParse(time, out var timeOnly))
@@ -491,6 +498,7 @@ namespace DeTaiNhanSu.Controllers
 
         // 3. API Chạy thủ công (Vẫn giữ nguyên, chỉ gọi Service)
         [HttpPost("mark-absent")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> MarkAbsentManual()
         {
             await _attendanceService.MarkAbsentLogicAsync(); // Gọi Service
@@ -498,6 +506,7 @@ namespace DeTaiNhanSu.Controllers
         }
 
         [HttpPost("auto-checkout")]
+        [Authorize(Roles = "HR, Admin")]
         public async Task<IActionResult> AutoCheckoutManual()
         {
             await _attendanceService.AutoCheckoutLogicAsync(); // Gọi Service
@@ -508,6 +517,7 @@ namespace DeTaiNhanSu.Controllers
         [HttpGet("status/{employeeId}")]
         public async Task<IActionResult> GetAttendanceStatus(Guid employeeId)
         {
+            if (!await User.CanAccessEmployeeAsync(_context, employeeId)) return CreateErrorResponse(403, "Bạn chỉ được xem trạng thái chấm công của chính mình.");
             var (today, vnNowTime) = GetVnTime();
 
             // 1. [MỚI] Lấy thông tin Ca làm việc dự kiến
@@ -680,6 +690,13 @@ namespace DeTaiNhanSu.Controllers
                 .AsQueryable();
 
             IQueryable<Attendance> query = initialQuery;
+
+            // Nhân viên thường chỉ thấy bảng chấm công của chính mình
+            if (!User.IsStaff())
+            {
+                var ownEmpId = await User.GetEmployeeIdAsync(_context);
+                query = ownEmpId.HasValue ? query.Where(a => a.EmployeeId == ownEmpId.Value) : query.Where(a => false);
+            }
 
             // 1. Lọc theo chuỗi tìm kiếm 'q'
             if (!string.IsNullOrEmpty(q))

@@ -15,6 +15,12 @@ namespace DeTaiNhanSu.Services.Email
             if (string.IsNullOrWhiteSpace(_opt.FromEmail)) throw new InvalidOperationException("FromEmail is required.");
             if (string.IsNullOrWhiteSpace(to)) throw new ArgumentException("Recipient email is required.", nameof(to));
 
+            if (IsSuppressed(to))
+            {
+                // Địa chỉ thuộc domain bị chặn (vd dữ liệu demo) -> bỏ qua, không gửi thật.
+                return;
+            }
+
             var msg = new MimeMessage();
             msg.From.Add(new MailboxAddress(_opt.DisplayName ?? "HRM System", _opt.FromEmail));
             msg.To.Add(MailboxAddress.Parse(to));
@@ -26,6 +32,20 @@ namespace DeTaiNhanSu.Services.Email
             await client.AuthenticateAsync(_opt.User, _opt.Pass, ct);
             await client.SendAsync(msg, ct);
             await client.DisconnectAsync(true, ct);
+        }
+
+        private bool IsSuppressed(string to)
+        {
+            if (string.IsNullOrWhiteSpace(_opt.SuppressRecipientDomains)) return false;
+            var at = to.LastIndexOf('@');
+            if (at < 0) return false;
+            var domain = to[(at + 1)..].Trim().TrimEnd('>').ToLowerInvariant();
+            foreach (var d in _opt.SuppressRecipientDomains.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var dd = d.TrimStart('@').ToLowerInvariant();
+                if (domain == dd || domain.EndsWith("." + dd)) return true;
+            }
+            return false;
         }
     }
 }

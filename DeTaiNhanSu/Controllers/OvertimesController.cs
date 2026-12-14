@@ -12,6 +12,7 @@ using System.Text.Json;
 namespace DeTaiNhanSu.Controllers
 {
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập
     [Route("api/[controller]")]
     public sealed class OvertimesController : ControllerBase
     {
@@ -41,6 +42,14 @@ namespace DeTaiNhanSu.Controllers
             {
                 if (current < 1) current = 1;
                 if (pageSize is < 1 or > 200) pageSize = 20;
+
+                // Nhân viên thường chỉ xem giờ làm thêm của chính mình
+                if (!User.IsStaff())
+                {
+                    var ownEmpId = await User.GetEmployeeIdAsync(_db, ct);
+                    if (ownEmpId is null) return this.OKSingle(new { meta = new { current, pageSize, pages = 0, total = 0 }, result = Array.Empty<object>() }, "Không có dữ liệu.");
+                    employeeId = ownEmpId;
+                }
 
                 var allowedDeptId = await _dataScope.GetAllowedDepartmentIdAsync(null, ct);
 

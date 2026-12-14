@@ -648,3 +648,9 @@ SELECT v.MigrationId, N'9.0.9' FROM (VALUES
 ) AS v(MigrationId)
 WHERE NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] h WHERE h.MigrationId = v.MigrationId);
 GO
+
+-- Sequence sinh số hợp đồng (HD-000001...). Migration AddDocSeqAndUniqueContractNumber tạo bằng SQL tay
+-- nên không có trong script EF; thiếu nó thì tạo hợp đồng lỗi 500.
+IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'DocSeq' AND SCHEMA_NAME(schema_id) = 'dbo')
+    EXEC('CREATE SEQUENCE dbo.DocSeq AS int START WITH 1 INCREMENT BY 1;');
+GO

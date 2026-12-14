@@ -1,4 +1,5 @@
-﻿using DeTaiNhanSu.DbContextProject;
+﻿using DeTaiNhanSu.Common;
+using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Dtos.Notification;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DeTaiNhanSu.Controllers.Notification
 {
     [ApiController]
+    [Authorize] // Bắt buộc đăng nhập: token push luôn gắn với tài khoản đang đăng nhập
     [Route("api/[controller]")]
     public class FcmTokenController : Controller
     {
@@ -24,6 +26,9 @@ namespace DeTaiNhanSu.Controllers.Notification
             {
                 if (string.IsNullOrWhiteSpace(tokenModel.Token))
                     return BadRequest("Token is required");
+
+                // Luôn lưu token cho chính user đang đăng nhập (không cho gắn token vào tài khoản người khác)
+                tokenModel.UserId = User.GetUserId()?.ToString();
 
                 var exists = await _context.FcmTokens
                     .AnyAsync(x => x.Token == tokenModel.Token && x.UserId == tokenModel.UserId);

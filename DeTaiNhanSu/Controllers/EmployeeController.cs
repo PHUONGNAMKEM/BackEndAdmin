@@ -2455,7 +2455,7 @@ namespace DeTaiNhanSu.Controllers
                 } while (await _db.Employees.IgnoreQueryFilters().AnyAsync(x => x.Code == employeeCode, ct));
 
                 string username = await GenerateUniqueUsernameAsync(req.FullName, ct);
-                const string companyDomain = "@huynhthanhson.io.vn";
+                string companyDomain = DeTaiNhanSu.Common.CompanyInfo.EmailDomain;
                 string employeeEmail = $@"{username}{companyDomain}";
                 string tempPasswordEmail = "Temp@123";
 
@@ -2549,9 +2549,9 @@ namespace DeTaiNhanSu.Controllers
                     //    </body></html>";
 
                     string hrmUrl = "https://google.com";
-                    string webmailUrl = "https://webmail.huynhthanhson.io.vn";
+                    string webmailUrl = DeTaiNhanSu.Common.CompanyInfo.WebmailUrl;
                     string tempPasswordExpireAt = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd HH:mm 'ICT'");
-                    string helpEmail = "support@huynhthanhson.io.vn";
+                    string helpEmail = DeTaiNhanSu.Common.CompanyInfo.SupportEmail;
                     string companyName = "Công Ty TNHH NPS";
                     string companyAddress = "140 Lê Trọng Tấn, Tây Thạnh, Tân Phú";
 
@@ -3544,7 +3544,7 @@ namespace DeTaiNhanSu.Controllers
                     {
                         // (tuỳ bạn) có thể lấy từ cấu hình
                         string hrmUrlBase = "https://google.com"; // URL HRM của bạn
-                        string helpEmail = "support@huynhthanhson.io.vn";
+                        string helpEmail = DeTaiNhanSu.Common.CompanyInfo.SupportEmail;
                         string companyName = "Công Ty TNHH NPS";
                         string companyAddress = "140 Lê Trọng Tấn, Tây Thạnh, Tân Phú";
 
@@ -3822,7 +3822,7 @@ namespace DeTaiNhanSu.Controllers
                 if (page < 1) page = 1;
                 if (pageSize is < 1 or > 200) pageSize = 20;
 
-                const string companyDomain = "@huynhthanhson.io.vn";
+                string companyDomain = DeTaiNhanSu.Common.CompanyInfo.EmailDomain;
 
                 var baseQuery = _db.Employees
                     .AsNoTracking()
@@ -3937,6 +3937,10 @@ namespace DeTaiNhanSu.Controllers
         [Authorize]
         public async Task<IActionResult> UploadAvatar(Guid id, IFormFile file, CancellationToken ct)
         {
+            // Nhân viên chỉ được đổi ảnh đại diện của chính mình (HR/Admin/Manager được đổi hộ)
+            if (!await User.CanAccessEmployeeAsync(_db, id, ct))
+                return StatusCode(403, new { statusCode = 403, success = false, message = "Bạn chỉ được đổi ảnh đại diện của chính mình." });
+
             try
             {
                 if (file == null || file.Length == 0)

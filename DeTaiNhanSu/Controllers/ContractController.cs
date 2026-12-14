@@ -283,7 +283,7 @@ namespace DeTaiNhanSu.Controllers
                         //  <p>Trạng thái: {c.Status}</p>";
                         // Các biến dùng chung
                         //string hrmUrl = "https://google.com";
-                        string helpEmail = "support@huynhthanhson.io.vn";
+                        string helpEmail = DeTaiNhanSu.Common.CompanyInfo.SupportEmail;
                         string companyName = "Công Ty TNHH NPS";
                         string companyAddress = "140 Lê Trọng Tấn, Tây Thạnh, Tân Phú";
 
@@ -795,7 +795,7 @@ namespace DeTaiNhanSu.Controllers
                         //  <p>Trạng thái: {c.Status}</p>";
                         // Các biến dùng chung
                         string hrmUrl = "https://google.com";
-                        string helpEmail = "support@huynhthanhson.io.vn";
+                        string helpEmail = DeTaiNhanSu.Common.CompanyInfo.SupportEmail;
                         string companyName = "Công Ty TNHH NPS";
                         string companyAddress = "140 Lê Trọng Tấn, Tây Thạnh, Tân Phú";
 
@@ -913,7 +913,7 @@ namespace DeTaiNhanSu.Controllers
 
                         // Biến chung
                         //string hrmUrl = "https://google.com";
-                        string helpEmail = "support@huynhthanhson.io.vn";
+                        string helpEmail = DeTaiNhanSu.Common.CompanyInfo.SupportEmail;
                         string companyName = "Công Ty TNHH NPS";
                         string companyAddress = "140 Lê Trọng Tấn, Tây Thạnh, Tân Phú";
 
@@ -1058,7 +1058,10 @@ namespace DeTaiNhanSu.Controllers
                 await conn.OpenAsync(ct);
 
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT NEXT VALUE FOR dbo.DocSeq";
+            // Tự tạo sequence nếu DB được khởi tạo bằng script (không chạy EF migration) và còn thiếu.
+            cmd.CommandText = @"IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'DocSeq' AND SCHEMA_NAME(schema_id) = 'dbo')
+    EXEC('CREATE SEQUENCE dbo.DocSeq AS int START WITH 1 INCREMENT BY 1;');
+SELECT NEXT VALUE FOR dbo.DocSeq;";
             var obj = await cmd.ExecuteScalarAsync(ct);   // <-- không bị wrap subquery
             var next = Convert.ToInt32(obj);
 
