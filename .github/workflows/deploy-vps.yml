@@ -68,19 +68,33 @@ jobs:
           install -m 700 -d ~/.ssh
           VPS_HOST=$(printf '%s' "$VPS_HOST" | tr -d '[:space:]')   # bỏ dấu cách/xuống dòng dán thừa
           echo "VPS_HOST có ${#VPS_HOST} ký tự"
-          # Secret dán từ Windows có thể dính \r -> bỏ đi
-          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          # Chuẩn hoá khoá dán từ terminal Windows: bỏ \r, dấu cách thừa, dòng bị nối/ngắt sai.
+          # Chỉ giữ phần giữa BEGIN/END, rồi chia lại 70 ký tự mỗi dòng như ssh-keygen tạo ra.
+          umask 077
+          printf '%s\n' "$VPS_SSH_KEY" | python3 -c '
+          import re, sys
+          sys.stdout.reconfigure(newline="\n")
+          t = sys.stdin.read().replace("\r", "")
+          m = re.search(r"-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----", t, re.S)
+          if not m:
+              sys.exit("Không thấy cặp dòng -----BEGIN ... PRIVATE KEY----- / -----END ... PRIVATE KEY----- (có thể đã dán khoá .pub)")
+          body = "".join(m.group(2).split())
+          print("-----BEGIN %s-----" % m.group(1))
+          for i in range(0, len(body), 70):
+              print(body[i:i + 70])
+          print("-----END %s-----" % m.group(1))
+          ' > ~/.ssh/deploy_key \
+            || { echo "::error::VPS_SSH_KEY sai: phải dán đủ từ dòng -----BEGIN OPENSSH PRIVATE KEY----- đến hết dòng -----END OPENSSH PRIVATE KEY----- (lấy bằng: cat /root/.ssh/hrm_deploy)"; exit 1; }
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -v '^$' > ~/.ssh/known_hosts || true
 
-          # Chẩn đoán (không in khoá): so vân tay này với lệnh trên VPS
+          # Chẩn đoán (không lộ khoá): vân tay hiện ở mục Annotations, so với lệnh trên VPS
           #   ssh-keygen -lf /root/.ssh/hrm_deploy.pub
-          echo "Vân tay khoá trong secret VPS_SSH_KEY:"
-          ssh-keygen -lf ~/.ssh/deploy_key \
-            || { echo "::error::VPS_SSH_KEY sai định dạng: phải dán đủ từ dòng -----BEGIN đến hết dòng -----END"; exit 1; }
-          echo "Khoá máy chủ trong VPS_KNOWN_HOSTS:"
-          ssh-keygen -lf ~/.ssh/known_hosts \
+          fp=$(ssh-keygen -lf ~/.ssh/deploy_key) \
+            || { echo "::error::VPS_SSH_KEY không đọc được dù đã có BEGIN/END: nội dung bị sửa/thiếu ký tự. In lại bằng 'cat /root/.ssh/hrm_deploy' và dán lại."; exit 1; }
+          echo "::notice::Vân tay VPS_SSH_KEY: $fp (phải giống: ssh-keygen -lf /root/.ssh/hrm_deploy.pub)"
+          hk=$(ssh-keygen -lf ~/.ssh/known_hosts) \
             || { echo "::error::VPS_KNOWN_HOSTS sai định dạng: phải là 1 dòng '103.72.56.46 ssh-ed25519 AAAA...'"; exit 1; }
+          echo "::notice::VPS_KNOWN_HOSTS: $hk"
 
           # Lệnh thực sự chạy do VPS quyết định (command= trong authorized_keys).
           set +e
