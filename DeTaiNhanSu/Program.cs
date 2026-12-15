@@ -56,9 +56,15 @@ builder.Services.AddControllers(o =>
 builder.Services.AddSignalR();
 
 // ==== DbContext + Interceptor ====
+builder.Services.AddSingleton<DemoAccount>();
 builder.Services.AddDbContext<AppDbContext>((sp, opt) =>
 {
-    opt.UseSqlServer(builder.Configuration.GetConnectionString("Default"));
+    // Tài khoản dùng thử đọc database mẫu riêng, không bao giờ mở database thật
+    var demo = sp.GetRequiredService<DemoAccount>();
+    var isDemo = demo.IsDemo(sp.GetRequiredService<IHttpContextAccessor>().HttpContext);
+    opt.UseSqlServer(isDemo
+        ? demo.ConnectionString ?? throw new InvalidOperationException("Thiếu ConnectionStrings:Demo")
+        : builder.Configuration.GetConnectionString("Default"));
     opt.AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>());
 });
 
