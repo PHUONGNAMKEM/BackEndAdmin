@@ -29,8 +29,8 @@ jobs:
     name: Build thử
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '9.0.x'
       - name: dotnet build
@@ -66,14 +66,33 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          VPS_HOST=$(printf '%s' "$VPS_HOST" | tr -d '[:space:]')   # bỏ dấu cách/xuống dòng dán thừa
+          echo "VPS_HOST có ${#VPS_HOST} ký tự"
+          # Secret dán từ Windows có thể dính \r -> bỏ đi
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+
+          # Chẩn đoán (không in khoá): so vân tay này với lệnh trên VPS
+          #   ssh-keygen -lf /root/.ssh/hrm_deploy.pub
+          echo "Vân tay khoá trong secret VPS_SSH_KEY:"
+          ssh-keygen -lf ~/.ssh/deploy_key \
+            || { echo "::error::VPS_SSH_KEY sai định dạng: phải dán đủ từ dòng -----BEGIN đến hết dòng -----END"; exit 1; }
+          echo "Khoá máy chủ trong VPS_KNOWN_HOSTS:"
+          ssh-keygen -lf ~/.ssh/known_hosts \
+            || { echo "::error::VPS_KNOWN_HOSTS sai định dạng: phải là 1 dòng '103.72.56.46 ssh-ed25519 AAAA...'"; exit 1; }
+
           # Lệnh thực sự chạy do VPS quyết định (command= trong authorized_keys).
-          ssh -i ~/.ssh/deploy_key \
+          set +e
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
               -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ServerAliveInterval=30 -o ConnectTimeout=20 \
               "root@$VPS_HOST" deploy
+          rc=$?
+          if [ $rc -eq 255 ]; then
+            echo "::error::SSH không vào được VPS (mã 255). 'Host key verification failed' -> sửa VPS_KNOWN_HOSTS; 'Permission denied (publickey)' -> VPS_SSH_KEY không khớp khoá trên VPS (so vân tay ở trên) hoặc VPS chặn đăng nhập root bằng khoá; 'Connection timed out' -> sai VPS_HOST/tường lửa."
+          fi
+          exit $rc
 
       - name: Xoá khoá
         if: always()
