@@ -1,6 +1,7 @@
 ﻿using DeTaiNhanSu.DbContextProject;
 using DeTaiNhanSu.Dtos;
 using DeTaiNhanSu.Hubs;
+using DeTaiNhanSu.Infrastructure;
 using DeTaiNhanSu.Infrastructure.Auditing;
 using DeTaiNhanSu.Models;
 using DeTaiNhanSu.Services;
@@ -401,6 +402,7 @@ app.UseCors("DevCors");
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<DemoReadOnlyMiddleware>();
 
 // [MỚI 3] KÍCH HOẠT DASHBOARD (Để bạn theo dõi Job)
 app.UseHangfireDashboard("/hangfire");
